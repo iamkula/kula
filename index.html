@@ -30,6 +30,7 @@
         cursor: none;
         height: 100vh;
         width: 100vw;
+        -webkit-tap-highlight-color: transparent;
     }
     body.glitch-active {
         animation: screen-shake 0.25s linear;
@@ -52,7 +53,7 @@
         background: radial-gradient(circle, rgba(255, 255, 255, 0.04) 0%, transparent 60%);
         border-radius: 50%;
         transform: translate(-50%, -50%);
-        transition: width 0.3s ease, height 0.3s ease;
+        transition: transform 0.1s linear;
         z-index: 2;
     }
     body.glitch-active #cursor-light {
@@ -187,17 +188,26 @@ document.addEventListener('DOMContentLoaded', () => {
     const fragmentsContainer = document.getElementById('fragments-container');
     const body = document.body;
 
-    let mouse = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+    let mouse = { x: -1000, y: -1000 };
     let fragments = [];
     let isGlitching = false;
     const lightRadius = 150;
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    let audioCtx;
 
     const thoughtFragments = [
         "shattered", "why me", "it hurts", "drowning", "alone", "can't escape", "not real",
         "falling", "again", "empty", "broken", "trapped", "help", "the silence", "too loud",
         "fake smile", "lost", "flashback", "pressure", "static", "nothing", "get out"
     ];
+    
+    const initAudio = () => {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+    };
 
     const resize = () => {
         canvas.width = window.innerWidth;
@@ -232,6 +242,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const playGlitchSound = () => {
+        if (!audioCtx) return;
         const bufferSize = audioCtx.sampleRate * 0.25;
         const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
         const output = buffer.getChannelData(0);
@@ -249,10 +260,10 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const triggerGlitch = () => {
+        initAudio();
         if (isGlitching) return;
         isGlitching = true;
-
-        if (audioCtx.state === 'suspended') audioCtx.resume();
+        
         playGlitchSound();
         
         const originalText = contentH1.dataset.text;
@@ -279,16 +290,23 @@ document.addEventListener('DOMContentLoaded', () => {
         requestAnimationFrame(animate);
     };
 
+    const updatePosition = (e) => {
+        initAudio();
+        const event = e.touches ? e.touches[0] : e;
+        if (event) {
+            mouse.x = event.clientX;
+            mouse.y = event.clientY;
+        }
+    };
+
     window.addEventListener('resize', () => {
         resize();
         createFragments(window.innerWidth > 768 ? 120 : 60);
     });
     
-    window.addEventListener('mousemove', e => {
-        mouse.x = e.clientX;
-        mouse.y = e.clientY;
-    });
-
+    window.addEventListener('mousemove', updatePosition);
+    window.addEventListener('touchstart', updatePosition, { passive: true });
+    window.addEventListener('touchmove', updatePosition, { passive: true });
     window.addEventListener('click', triggerGlitch);
 
     resize();
